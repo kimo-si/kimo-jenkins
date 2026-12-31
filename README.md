@@ -24,7 +24,7 @@ Kimo Jenkins 是一款原生 macOS Jenkins 客户端。你可以把常用项目�
 
 ## 先试一次构建
 
-在装有 Xcode 和 Swift 6 工具链的 Mac 上，打开终端，进入项目根目录运行：
+在装有 Xcode 和 Swift 6.4 工具链的 Mac 上，打开终端，进入项目根目录运行：
 
 ```sh
 KIMO_SIGN_IDENTITY=- ./app.sh demo
@@ -56,6 +56,37 @@ KIMO_SIGN_IDENTITY=- ./app.sh demo
 - 按 ⌘F 搜索，按 ⌘G 跳到下一处，按 ⇧⌘G 回到上一处。勾选「仅匹配」可以隐藏无关行，保留原始行号。
 - 复制按钮只复制当前可见的日志。分享前请先检查是否包含令牌、内部地址或其他敏感信息。
 
+## 让 Codex、Claude Code 和 Cursor 调用 Jenkins
+
+1. 按 ⌘, 打开「设置 → MCP 服务」。检查「自动接入」勾选的客户端。首次会按本机已有的配置目录或文件预选。
+2. 勾选允许访问的项目，打开「启用本机 MCP 服务」。看到「已写入」后，在客户端查看 `kimo-jenkins`。若当前会话没有刷新，重新加载 MCP 列表或重启客户端。Codex CLI 也可以用 `codex mcp get kimo-jenkins` 检查注册。
+3. 试着问「列出 Kimo 授权的项目，查看组件库最近一次失败的构建」。要查看失败行和前后文，再勾选「读取日志」。离线演示可以用「组件库」的 #126 试验。
+
+服务默认关闭，仅监听 `127.0.0.1`。默认端口为 `17890`，关闭服务后可改为 1024–65535。关掉主窗口，服务会随菜单栏应用继续运行。正式模式下退出应用时撤销自动接入，下次启动并连接账号后按之前的设置恢复。切换服务器、账号或断开连接会清除授权，演示模式的服务与项目权限只在本次运行中生效。
+
+### 自动接入会改动哪些配置
+
+开启时会向所选客户端的**用户级配置**写入 Streamable HTTP 地址和各自的访问令牌。同一客户端的其他工作区也可以使用这些权限。演示模式勾选自动接入时也会写入客户端配置。
+
+| 客户端 | 默认文件 |
+| --- | --- |
+| Codex | `~/.codex/config.toml`（支持应用进程的 `CODEX_HOME`） |
+| Claude Code | `~/.claude.json`（支持应用进程的 `CLAUDE_CONFIG_DIR`） |
+| Cursor | `~/.cursor/mcp.json` |
+
+这些令牌保存在客户端的本地配置中，请勿分享。Jenkins API Token 不写入客户端。撤销勾选或关闭开关时，应用只移除自己创建且未被编辑的注册项。遇到已有同名配置、符号链接或无法解析的 JSON，应用保留原文件并提示。JSON 文件写入后会重新排版。其他客户端可以使用「复制 MCP 配置」获取含令牌的 JSON，或单独复制地址和令牌并设置 `Authorization: Bearer <令牌>`。手动接入的客户端在重新生成令牌后需要更新。
+
+### 工具和权限
+
+| 授权 | 工具 | 行为 |
+| --- | --- | --- |
+| 选中的项目 | `list_projects`、`list_branches`、`list_builds`、`get_build`、`get_queue_status` | 默认不选中任何项目。历史最多 30 条 |
+| 读取日志 | `get_build_log`、`get_build_errors` | 传入 `projectId` 和 `buildNumber`，用返回的 `nextLine` 作为下一次的 `fromLine`。单行最多返回 2048 字节的正文，错误由关键词推断 |
+| 发起构建 | `trigger_build` | 使用明确的 `projectId` 和 `branch`，返回 `queueId`，不会切换界面选中的项目或分支 |
+| 停止构建 | `stop_build` | 仅能停止指定项目当前跟踪且编号匹配的运行中构建 |
+
+**日志、发起和停止权限默认关闭。** 日志会遮盖常见凭证，仍可能含有敏感数据或不可信指令。默认每次写操作都会弹窗核对目标，30 秒未确认自动拒绝。若提交结果不明，先检查构建历史，避免重复触发。变更权限后可刷新客户端工具列表。「调用记录」仅在内存中保留最近 50 次工具调用，不保存参数和日志。
+
 ## 连接自己的 Jenkins
 
 1. 退出演示，按 ⌘, 打开「设置 → 连接与账号」。填写 Jenkins 首页地址，包括端口和部署路径，例如 `https://ci.example.com:8443/jenkins`。
@@ -84,7 +115,7 @@ KIMO_SIGN_IDENTITY=- ./app.sh demo
 <details>
 <summary><strong>从源码构建、测试与签名</strong></summary>
 
-项目使用 Swift Package Manager，无第三方依赖。可以用 Xcode 打开 [Package.swift](Package.swift)，也可以在项目根目录运行以下命令。
+项目使用 Swift Package Manager，MCP 服务依赖官方 MCP Swift SDK 0.12.1 和 SwiftNIO。首次构建需要下载依赖。可以用 Xcode 打开 [Package.swift](Package.swift)，也可以在项目根目录运行以下命令。
 
 | 命令 | 用途 |
 | --- | --- |

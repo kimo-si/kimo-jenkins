@@ -4,6 +4,10 @@ import UserNotifications
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     @MainActor var onReopen: (() -> Void)?
 
+    @MainActor var onTerminate: (() -> Void)?
+
+    func applicationWillTerminate(_ notification: Notification) { onTerminate?() }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

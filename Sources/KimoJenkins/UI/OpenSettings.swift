@@ -10,7 +10,7 @@ struct OpenSettings: View {
             AppDelegate.activateMainWindow()
             store.showSettings = true
         }
-        .help("连接与外观设置 ⌘,")
+        .help("连接、外观与 MCP 设置 ⌘,")
         .disabled(store.authorizing)
     }
 }

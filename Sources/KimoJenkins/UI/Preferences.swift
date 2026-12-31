@@ -28,6 +28,7 @@ struct Preferences: View {
     private enum Tab: String, CaseIterable {
         case connection = "连接与账号"
         case appearance = "外观与终端"
+        case mcp = "MCP 服务"
     }
 
     var body: some View {
@@ -74,6 +75,9 @@ struct Preferences: View {
             Group {
                 if tab == .connection {
                     connectionSection
+                        .transition(.opacity)
+                } else if tab == .mcp {
+                    MCPSettings(store: store, mcp: store.mcp)
                         .transition(.opacity)
                 } else {
                     appearanceSection

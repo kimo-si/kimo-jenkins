@@ -37,7 +37,7 @@ struct ProjectRow: View {
                 }
 
                 HStack(spacing: 5) {
-                    let branch = job.current?.branch ?? job.project.branch
+                    let branch = job.displayBranch
                     Image(systemName: "arrow.triangle.branch")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(KimoColor.dim)

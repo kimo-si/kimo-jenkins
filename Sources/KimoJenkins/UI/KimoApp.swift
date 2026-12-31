@@ -10,11 +10,21 @@ struct KimoApp: App {
     var body: some Scene {
         Window("Kimo Jenkins", id: "main") {
             WorkspaceView(store: store) {
+                store.mcp.stop()
                 for job in store.jobs { job.connect(nil) }
                 store = Workspace(demo: !store.demo)
             }.id(ObjectIdentifier(store))
+                .task(id: store.account?.username) {
+                    if store.mcp.agents == nil {
+                        store.mcp.agents = AgentRegistry(
+                            home: FileManager.default.homeDirectoryForCurrentUser,
+                            environment: ProcessInfo.processInfo.environment, preferences: .standard)
+                    }
+                    await store.mcp.restore()
+                }
                 .frame(minWidth: 780, minHeight: 510)
                 .onChange(of: ObjectIdentifier(store), initial: true) {
+                    delegate.onTerminate = { [weak mcp = store.mcp] in mcp?.shutdown() }
                     let open = openWindow
                     delegate.onReopen = {
                         open(id: "main")

@@ -9,6 +9,7 @@ final class Workspace {
         let queue: Int?
         let number: Int?
     }
+    @ObservationIgnored lazy var mcp = MCPController(store: self, defaults: demo ? nil : defaults)
     let demo: Bool
     var jobs = [Job]()
     var selection: String?
@@ -107,6 +108,7 @@ final class Workspace {
         guard let credentials else {
             guard let server else { return }
             try saveAccount(nil, server)
+            mcp.revoke()
             connect(nil)
             return
         }
@@ -114,6 +116,7 @@ final class Workspace {
         try await JenkinsConnection(server: target, account: credentials, send: transport).verify()
         try Task.checkCancellation()
         try saveAccount(credentials, target)
+        if target != server || credentials.username != account?.username { mcp.revoke() }
         if target != server {
             save()
             for job in jobs { job.connect(nil) }
@@ -181,6 +184,7 @@ final class Workspace {
     func remove(_ job: Job) {
         guard !job.busy else { return }
         job.connect(nil)
+        mcp.access.projects.remove(job.id)
         jobs.removeAll { $0.id == job.id }
         if selection == job.id { selection = jobs.first?.id }
         save()

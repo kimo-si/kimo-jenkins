@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-app="$PWD/dist/Kimo Jenkins.app"
+app="${KIMO_DIST_DIR:-$PWD/dist}/Kimo Jenkins.app"
 case "${1:-build}" in
   test) exec swift test ;;
   build|run|demo) ;;
@@ -26,6 +26,7 @@ swift build -c release
 bin="$(swift build -c release --show-bin-path)/KimoJenkins"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" .build/Kimo.iconset
 ditto "$(dirname "$bin")/KimoJenkins_KimoJenkins.bundle" "$app/Contents/Resources/KimoJenkins_KimoJenkins.bundle"
+ditto "$(dirname "$bin")/swift-nio_NIOPosix.bundle" "$app/Contents/Resources/swift-nio_NIOPosix.bundle"
 cp Resources/Credits.rtf "$app/Contents/Resources/"
 swift Resources/Icon.swift .build/Kimo.iconset Sources/KimoJenkins/JenkinsLogo.png
 iconutil -c icns .build/Kimo.iconset -o "$app/Contents/Resources/Kimo.icns"

@@ -15,6 +15,10 @@ final class Job: Identifiable {
     var queueID: Int?
     var number: Int?
     var stopping = false
+    private(set) var pendingBranch: String?
+    var displayBranch: String { current?.branch ?? pendingBranch ?? project.branch }
+    @ObservationIgnored private var submission: Task<Int, Error>?
+    @ObservationIgnored private var stopRequest: Task<Void, Error>?
     @ObservationIgnored var onChange: () -> Void = {}
     @ObservationIgnored var onFinish: (Build) -> Void = { _ in }
     @ObservationIgnored private var monitor: Task<Void, Never>?
@@ -43,12 +47,14 @@ final class Job: Identifiable {
         if let number { return builds.first { $0.number == number } }
         return busy ? nil : builds.first
     }
-    var startBlocker: String? {
+    var startBlocker: String? { blocker(for: project.branch) }
+
+    func blocker(for branch: String) -> String? {
         if busy { return "项目正在构建" }
         if loading { return "正在更新项目信息" }
         if let error { return error }
         if api == nil { return "请先连接 Jenkins" }
-        if !choices.contains(project.branch) { return project.branch.isEmpty ? "请先选择分支" : "原分支不可用，请重新选择" }
+        if !choices.contains(branch) { return branch.isEmpty ? "请先选择分支" : "原分支不可用，请重新选择" }
         return nil
     }
     var canStart: Bool { startBlocker == nil }
@@ -63,6 +69,9 @@ final class Job: Identifiable {
         lastLog = nil
         loader?.cancel()
         monitor?.cancel()
+        submission?.cancel()
+        stopRequest?.cancel()
+        pendingBranch = nil
         busy = false
         stopping = false
         loading = false
@@ -124,26 +133,38 @@ final class Job: Identifiable {
     }
 
     func start() {
-        guard let api, canStart else { return }
-        let branch = project.branch
+        _ = try? submit(branch: project.branch)
+    }
+
+    // Reserve the job synchronously. The job owns submission and polling even if an MCP client disconnects.
+    func submit(branch: String) throws -> Task<Int, Error> {
+        if let reason = blocker(for: branch) { throw Problem(reason) }
+        guard let api else { throw Problem("请先连接 Jenkins") }
+        pendingBranch = branch
         busy = true
         message = "正在提交 \(branch)…"
         error = nil
-        monitor = Task {
+        let request = Task {
             do {
                 try Task.checkCancellation()
                 let id = try await api.start(branch)
-                guard !Task.isCancelled else { return }
+                try Task.checkCancellation()
                 queueID = id
                 onChange()
-                await poll(api)
+                track(api)
+                return id
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled else { throw CancellationError() }
                 busy = false
+                pendingBranch = nil
                 message = nil
-                self.error = "\(error.localizedDescription) 请先刷新历史确认提交结果。"
+                let note = "\(error.localizedDescription) 请先刷新历史确认提交结果。"
+                self.error = note
+                throw Problem(note)
             }
         }
+        submission = request
+        return request
     }
 
     private func track(_ api: Jenkins) {
@@ -206,21 +227,34 @@ final class Job: Identifiable {
         busy = false
         message = note
         stopping = false
+        pendingBranch = nil
         queueID = nil
         number = nil
         onChange()
     }
 
     func stop(_ target: Int) {
-        guard let api, busy, number == target, !stopping, current?.building == true else { return }
+        _ = try? requestStop(target)
+    }
+
+    func requestStop(_ target: Int) throws -> Task<Void, Error> {
+        guard let api, busy, number == target, !stopping, current?.building == true else {
+            throw Problem("只能停止当前正在跟踪且尚未请求停止的构建。")
+        }
         stopping = true
-        Task {
-            do { try await api.stop(target) } catch {
-                if number == target {
+        let request = Task {
+            do {
+                try Task.checkCancellation()
+                try await api.stop(target)
+            } catch {
+                if !Task.isCancelled, number == target {
                     stopping = false
                     self.error = error.localizedDescription
                 }
+                throw error
             }
         }
+        stopRequest = request
+        return request
     }
 }

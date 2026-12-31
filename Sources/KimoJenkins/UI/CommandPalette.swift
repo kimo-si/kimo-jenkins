@@ -32,7 +32,7 @@ struct CommandPalette: View {
 
         // 1. Projects
         for job in store.jobs {
-            let branch = job.current?.branch ?? (job.project.branch.isEmpty ? "未选分支" : job.project.branch)
+            let branch = job.displayBranch.isEmpty ? "未选分支" : job.displayBranch
             list.append(
                 Item(
                     id: "job:\(job.id)",

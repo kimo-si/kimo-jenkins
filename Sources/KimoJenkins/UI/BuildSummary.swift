@@ -117,7 +117,7 @@ struct BuildSummary: View {
                 } else {
                     if job.busy {
                         StatusBadge(job: job).fixedSize()
-                        Text(job.project.branch)
+                        Text(job.displayBranch)
                             .font(.system(size: 13, design: .monospaced))
                             .foregroundStyle(KimoColor.sub)
                             .lineLimit(1)

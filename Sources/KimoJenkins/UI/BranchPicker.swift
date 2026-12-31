@@ -8,7 +8,7 @@ struct BranchPicker: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var label: String {
-        if job.busy { return job.current?.branch ?? job.project.branch }
+        if job.busy { return job.displayBranch }
         if job.loading && job.choices.isEmpty { return "读取分支…" }
         return job.choices.contains(job.project.branch) ? job.project.branch : "选择分支"
     }
